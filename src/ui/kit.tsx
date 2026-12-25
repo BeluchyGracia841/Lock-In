@@ -6,9 +6,9 @@ export const cx = (...a: (string | false | undefined | null)[]) => a.filter(Bool
 export function Btn({ kind = 'ghost', icon: I, children, className, ...p }: { kind?: 'primary' | 'ghost' | 'quiet' | 'danger'; icon?: LucideIcon } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" {...p} className={cx('btn', kind, !children && 'icon', className)}>{I && <I size={16} aria-hidden />}{children}</button>
 }
-export function Page({ title, lead, actions, children }: { title: string; lead?: string; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, lead, actions, scene, children }: { title: string; lead?: string; actions?: ReactNode; scene?: ReactNode; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Lock In` }, [title])
-  return <div className="page"><header className="page-head"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{actions && <div className="row">{actions}</div>}</header>{children}</div>
+  return <div className="page"><header className="page-head"><div><h1>{title}</h1>{lead && <p>{lead}</p>}{actions && <div className="row">{actions}</div>}</div>{scene}</header>{children}</div>
 }
 export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={cx('card', className)}>{(title || action) && <header className="card-head"><h2>{title}</h2>{action}</header>}{children}</section>

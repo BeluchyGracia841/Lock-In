@@ -24,7 +24,7 @@ export interface Timer { kind: Kind; start: number; minutes: number }
 export interface State {
   v: 1; ready: boolean; signed?: number; lang?: string; dark: boolean; name: string; start: string; months: number; why: string; pause: string; rules: string[]; hours: number; work: number[]; budget: number
   routines: Routine[]; reminders: Reminder[]; steps: Record<number, string>; ideas: { id: string; at: string; text: string }[]; costs: { id: string; at: string; name: string; amount: number }[]
-  rewards: { id: string; name: string; need: number; got?: string }[]; weeks: Record<string, Week>; notes: Record<string, string>; days: Record<string, Day>; timer?: Timer; saved?: string; letter?: string; maxLoss?: number
+  rewards: { id: string; name: string; need: number; got?: string }[]; weeks: Record<string, Week>; notes: Record<string, string>; days: Record<string, Day>; timer?: Timer; saved?: string; letter?: string; maxLoss?: number; /** Turns the 3D off. */ flat?: boolean
 }
 export const newId = () => crypto.randomUUID()
 export const EMPTY: Day = { done: [], blocks: [], slips: [] }

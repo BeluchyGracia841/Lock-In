@@ -5,6 +5,7 @@ import { add, dayOf, FEELS, heart, hm, newId, patch, talksIn, type Feel, type Ta
 import { read } from '../lib/talk'
 import { feelName, moodName } from '../lib/text'
 import { Btn, Card, Confirm, Field, Page } from '../ui/kit'
+import { Scene } from '../ui/Scene'
 
 /** Kept while moving between pages, so an unfinished text is not lost. */
 let draft = { text: '', mood: 0, feels: [] as Feel[] }
@@ -27,7 +28,7 @@ export default function Talk() {
   useEffect(() => { if (open) box.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [open])
   const start = [t('Aujourd’hui, le plus dur a été ', 'Today, the hardest part was ', 'Hoy, lo más difícil fue ', 'Jodi a, sa ki te pi difisil se '), t('Ce que je n’ose dire à personne, c’est ', 'What I dare not tell anyone is ', 'Lo que no me atrevo a decir a nadie es ', 'Sa m pa oze di pèsonn se '), t('Je suis content(e) de ', 'I am glad that ', 'Me alegra ', 'Mwen kontan ')]
   const pc = (n: number) => `${Math.round(n * 100)} %`
-  return <Page title={t('Me confier', 'Open up', 'Desahogarme', 'Louvri kè m')} lead={t('Écris comme ça vient. Personne ne lit : tout reste sur cet appareil.', 'Write it as it comes. Nobody reads it: everything stays on this device.', 'Escribe como te salga. Nadie lo lee: todo queda en este dispositivo.', 'Ekri jan l vini. Pèsonn pap li l: tout bagay rete sou aparèy sa a.')}>
+  return <Page scene={<Scene name="orb" data={{ mood: f.mood || cur?.mood || 0 }} />} title={t('Me confier', 'Open up', 'Desahogarme', 'Louvri kè m')} lead={t('Écris comme ça vient. Personne ne lit : tout reste sur cet appareil.', 'Write it as it comes. Nobody reads it: everything stays on this device.', 'Escribe como te salga. Nadie lo lee: todo queda en este dispositivo.', 'Ekri jan l vini. Pèsonn pap li l: tout bagay rete sou aparèy sa a.')}>
     <div className="cols"><div className="stack"><Card title={t('Comment ça va, vraiment ?', 'How are you, really?', '¿Cómo estás, de verdad?', 'Kijan ou ye, tout bon?')}><form className="stack" onSubmit={e => { e.preventDefault(); const x: Entry = { id: newId(), at: Date.now(), mood: f.mood, feels: f.feels, text: f.text.trim() }; set(o => patch(o, today, { talks: [...dayOf(o, today).talks ?? [], x] })); put({ text: '', mood: 0, feels: [] }); setOpen(x.id) }}>
       <div className="field"><span>{t('Mon moral', 'My mood', 'Mi ánimo', 'Moral mwen')}</span><div className="chips" role="group" aria-label={t('Mon moral', 'My mood', 'Mi ánimo', 'Moral mwen')}>{M.map((m, i) => <button key={m} type="button" aria-pressed={f.mood === i + 1} onClick={() => put({ mood: i + 1 })}>{m}</button>)}</div></div>
       <div className="field"><span>{t('Ce que je ressens', 'What I feel', 'Lo que siento', 'Sa m santi')}</span><div className="chips" role="group" aria-label={t('Ce que je ressens', 'What I feel', 'Lo que siento', 'Sa m santi')}>{FEELS.map(x => <button key={x} type="button" aria-pressed={f.feels.includes(x)} onClick={() => put({ feels: f.feels.includes(x) ? f.feels.filter(y => y !== x) : [...f.feels, x] })}>{N[x]}</button>)}</div></div>
