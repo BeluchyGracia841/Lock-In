@@ -1,0 +1,3 @@
+/** Six arcs for six months, closed around a keyhole. */
+export const ARCS = Array.from({ length: 6 }, (_, i) => { const p = (d: number, r: number) => { const a = (d - 90) * Math.PI / 180; return `${(32 + r * Math.cos(a)).toFixed(2)} ${(32 + r * Math.sin(a)).toFixed(2)}` }; return `M${p(i * 60 + 5, 24)}A24 24 0 0 1 ${p(i * 60 + 55, 24)}` })
+export function Mark({ size = 30, on = 6 }: { size?: number; on?: number }) { return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="mark"><g fill="none" stroke="currentColor" strokeWidth="7">{ARCS.map((d, i) => <path key={d} d={d} opacity={i < on ? 1 : .28} />)}</g><path fill="currentColor" d="M32 21.5a6.6 6.6 0 0 0-3.5 12.2L26.300 43h11.400l-2.200-9.300A6.600 6.600 0 0 0 32 21.500z" /></svg> }
