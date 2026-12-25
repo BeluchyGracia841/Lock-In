@@ -9,6 +9,7 @@ Six months, one thing: your trading. Lock In looks after the trader; the [Meridi
 - **Reminders**: notifications while the app is open, and a calendar file that rings on the phone.
 - **Reports**: every month, what to improve and what works, in PDF or Word.
 - **Guardrails**: ideas locked until the last day, a challenge budget, one joker a month.
+- **Demo**: three months of invented days, from the first page, the settings or the link `/?demo`. It never touches the real contract.
 - French, English, Haitian Creole and Spanish. Light and dark. Works offline.
 
 Everything stays in the browser: no account, no server, no database. Download a backup from the settings.

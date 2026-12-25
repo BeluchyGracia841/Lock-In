@@ -4,6 +4,7 @@ import { analyse, supervise } from '../src/lib/coach'
 import { ics } from '../src/lib/ics'
 import { makeT, type Lang } from '../src/lib/i18n'
 import { report } from '../src/lib/report'
+import { demoState } from '../src/lib/demo'
 import { defaults } from '../src/lib/text'
 import { pdf } from '../src/lib/pdf'
 import { word } from '../src/lib/word'
@@ -41,4 +42,9 @@ it('refuses broken backups and reads its own', () => { const s = fill(base(), '2
 it('writes the report in PDF and Word, in the four languages, with any sign', async () => {
   let s = fill(base(), '2027-01-01', 59, (k, i) => i % 5 === 3 ? undefined : day(k, { plan: i % 6 ? 'yes' : 'no' })); s = { ...s, name: 'Test 🚀', notes: { 1: 'Je tiens → 日本 ' + 'mot '.repeat(60) + 'x'.repeat(200) }, costs: [{ id: '1', at: '2027-02-03', name: 'Challenge', amount: 155 }] }
   for (const l of ['fr', 'en', 'es', 'ht'] as Lang[]) { const r = report(s, 1, '2027-03-01', makeT(l), l, num), p = await pdf(r); expect(r.empty).toBe(false); expect(r.figures[0].delta).toBeDefined(); expect(new TextDecoder().decode(p.slice(0, 5))).toBe('%PDF-'); expect((await word(r)).size).toBeGreaterThan(4000); await pdf(report(s, 'all', '2027-03-01', makeT(l), l, num)); await pdf(report(blank(), 0, '2026-12-25', makeT(l), l, num)) }
+})
+it('opens a demo that tells a story, on any day of the year', () => {
+  for (let i = 0; i < 400; i++) { const k = add('2026-12-25', i), now = at(k, '13:00'), s = demoState(t, 'fr', true, k, now), x = stats(s, s.start, k, k)
+    expect(sane(JSON.parse(JSON.stringify(s)))).toBeDefined(); expect(Object.values(s.days).every(d => d.blocks.every((b, j) => b.end <= now && (!j || b.start >= d.blocks[j - 1].end)))).toBe(true); expect(streaks(s, k).cur, k).toBeGreaterThanOrEqual(5)
+    expect(monthPassed(s, 0, k), k).toBe(false); expect(monthPassed(s, 2, k), k).toBe(true); expect(x.done, k).toBeGreaterThan(35); const b = badges(s, k); expect(b.end[0]).toBeLessThan(b.end[1]); expect(analyse(s, stats(s, ...period(s, 0), k), say).fix.length, k).toBeGreaterThan(1); expect(s.rewards[0].need).toBeLessThanOrEqual(x.done) }
 })

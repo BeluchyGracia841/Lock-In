@@ -14,12 +14,12 @@ export function ring() { try { const a = new AudioContext(); [660, 880, 1100].fo
 
 /** Runs while the app is open: rings the reminders and ends the timer. */
 export function useAlerts() {
-  const { s, set, t, today, toast } = useApp(), ref = useRef({ s, t, today }); ref.current = { s, t, today }
+  const { s, demo, set, t, today, toast } = useApp(), ref = useRef({ s, demo, t, today }); ref.current = { s, demo, t, today }
   useEffect(() => {
     const h = setInterval(() => {
-      const { s, t, today } = ref.current, now = Date.now()
+      const { s, demo, t, today } = ref.current, now = Date.now()
       if (s.timer && now >= s.timer.start + s.timer.minutes * 6e4) { const m = t(`Bloc terminé : ${kindName(t)[s.timer.kind]}, ${s.timer.minutes} min.`, `Block done: ${kindName(t)[s.timer.kind]}, ${s.timer.minutes} min.`, `Bloque terminado: ${kindName(t)[s.timer.kind]}, ${s.timer.minutes} min.`, `Blòk la fini: ${kindName(t)[s.timer.kind]}, ${s.timer.minutes} min.`); set(o => stopTimer(o, now)); toast(m); ring(); void notify('Lock In', m, 'timer') }
-      if (!s.ready) return
+      if (!s.ready || demo) return
       const d = new Date(now), key = calKey(d), min = d.getHours() * 60 + d.getMinutes(); let fired: string[] = []
       try { fired = JSON.parse(localStorage.getItem('lock-in.rung') ?? '[]') } catch { /* starts again */ }
       for (const r of s.reminders) {
