@@ -5,6 +5,8 @@ Six months, one thing: your trading. Lock In looks after the trader; the [Meridi
 - **Contract**: dates, reasons, rules, hours a day and a maximum budget for challenges.
 - **Every day**: check-in with one priority, routines, focus blocks with a timer, a timeline of the day, and a closing that gives a score out of 100.
 - **Coach**: watches the day, finds weak points over four weeks and answers when you feel like giving in. Fixed rules, no artificial intelligence.
+- **Open up**: write how the day felt and get an answer from a mental coach: fixed rules, no artificial intelligence, not a therapist. Entries stay on the device and out of the reports. Words of distress get helplines, never a trading tip.
+- **Session**: a green, orange or red light before trading, then a loss counter that says stop. Routines before, during and after the session.
 - **Rewards**: points, levels, 14 badges and real rewards you promise yourself, for discipline only.
 - **Reminders**: notifications while the app is open, and a calendar file that rings on the phone.
 - **Reports**: every month, what to improve and what works, in PDF or Word.

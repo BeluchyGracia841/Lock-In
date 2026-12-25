@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
-import { add, addMonths, at, badges, blank, clash, endOf, jokerLeft, keyOf, level, monday, monthOf, monthPassed, period, points, sane, score, stats, status, stopTimer, streaks, total, patch, type Day, type State } from '../src/lib/core'
+import { add, addMonths, at, badges, blank, clash, endOf, FEELS, lightOf, lossStop, jokerLeft, keyOf, level, monday, monthOf, monthPassed, period, points, sane, score, stats, status, stopTimer, streaks, total, patch, type Day, type Feel, type State, type Talk } from '../src/lib/core'
 import { analyse, supervise } from '../src/lib/coach'
 import { ics } from '../src/lib/ics'
 import { makeT, type Lang } from '../src/lib/i18n'
 import { report } from '../src/lib/report'
 import { demoState } from '../src/lib/demo'
 import { defaults } from '../src/lib/text'
+import { alarm, felt, read } from '../src/lib/talk'
 import { pdf } from '../src/lib/pdf'
 import { word } from '../src/lib/word'
 const t = makeT('fr'), num = (n: number, d = 0) => n.toFixed(d), say = { t, lang: 'fr' as Lang, num }
@@ -47,4 +48,21 @@ it('opens a demo that tells a story, on any day of the year', () => {
   for (let i = 0; i < 400; i++) { const k = add('2026-12-25', i), now = at(k, '13:00'), s = demoState(t, 'fr', true, k, now), x = stats(s, s.start, k, k)
     expect(sane(JSON.parse(JSON.stringify(s)))).toBeDefined(); expect(Object.values(s.days).every(d => d.blocks.every((b, j) => b.end <= now && (!j || b.start >= d.blocks[j - 1].end)))).toBe(true); expect(streaks(s, k).cur, k).toBeGreaterThanOrEqual(5)
     expect(monthPassed(s, 0, k), k).toBe(false); expect(monthPassed(s, 2, k), k).toBe(true); expect(x.done, k).toBeGreaterThan(35); const b = badges(s, k); expect(b.end[0]).toBeLessThan(b.end[1]); expect(analyse(s, stats(s, ...period(s, 0), k), say).fix.length, k).toBeGreaterThan(1); expect(s.rewards[0].need).toBeLessThanOrEqual(x.done) }
+})
+it('keeps confidences, reads feelings and never gives a tip to someone in danger', () => {
+  const T = (text: string, mood = 2, feels: Feel[] = [], n = 0): Talk => ({ id: `x${n}`, at: at('2026-12-07', '20:00') + n, mood, feels, text })
+  expect(felt('Je suis stressé et en colère')).toEqual(['stress', 'anger']); expect(felt('Je ne suis pas stressé')).toEqual([]); expect(felt('Un seul setup, seul trade du jour')).toEqual([]); expect(felt('Mwen pè pèdi')).toEqual(['fear']); expect(felt('Estoy triste y cansado')).toEqual(['sad', 'tired']); expect(felt('I am not calm, I feel lonely')).toEqual(['alone'])
+  for (const x of ['J’ai envie de mourir', 'Je veux en finir.', 'je pense au suicide', 'I want to die', 'I want to kill myself', 'no quiero vivir', 'quiero morir', 'Mwen anvi mouri', 'mwen pa vle viv ankò', 'je n’ai plus envie de vivre']) { expect(alarm(x), x).toBe(true); const r = read(base(), '2026-12-07', T(x), t); expect(r.alarm).toBe(true); expect(r.tips).toEqual([]) }
+  for (const x of ['Je veux en finir avec ce challenge', 'J’avais envie de mourir de rire', 'Le trade est mort', 'Je veux vivre du trading', 'I want to live from trading', 'Quiero vivir del trading', 'Mwen vle viv ak trading', 'je ne peux pas vivre du trading', 'no quiero vivir de deudas']) expect(alarm(x), x).toBe(false)
+  let s = patch(base(), '2026-12-07', { talks: [T('a', 1, ['stress'], 1), T('b', 2, ['stress'], 2), T('c', 2, ['stress'], 3)] }); s.letter = 'Tiens bon'
+  const r = read(s, '2026-12-07', s.days['2026-12-07'].talks![2], t); expect(r.letter).toBe('Tiens bon'); expect(r.tips.some(x => x.includes('revient souvent'))).toBe(true)
+  expect(sane(JSON.parse(JSON.stringify(s)))).toBeDefined(); expect(sane({ ...s, days: { '2026-12-07': { ...s.days['2026-12-07'], talks: [{ id: 1 }] } } })).toBeUndefined()
+  for (const f of FEELS) for (const l of ['fr', 'en', 'es', 'ht'] as Lang[]) { const o = read(base(), '2026-12-07', T('', 3, [f]), makeT(l)); expect(o.hear && o.ask && o.tips.length).toBeTruthy() }
+  s = patch(s, '2026-12-07', { talks: [T('SECRET', 2, ['sad'])] }); expect(JSON.stringify(report(s, 0, '2026-12-20', t, 'fr', num))).not.toContain('SECRET')
+})
+it('gives a light before trading and stops after too many losses', () => {
+  const ok = { plan: true, risk: true, news: true, clean: true, calm: 4 }, d = (sleep = 8, energy = 4): Day => ({ am: { at: 0, sleep, energy, goal: 'x' }, done: [], blocks: [], slips: [] })
+  expect(lightOf(d(), ok)).toBe('go'); expect(lightOf(d(5.5), ok)).toBe('slow'); expect(lightOf(d(4), ok)).toBe('stop'); expect(lightOf(d(), { ...ok, news: false })).toBe('slow'); expect(lightOf(d(), { ...ok, clean: false })).toBe('stop'); expect(lightOf(d(), { ...ok, calm: 1 })).toBe('stop'); expect(lightOf({ ...d(), slips: [{ at: 0, urge: 'revenge', held: false }] }, ok)).toBe('stop')
+  const s = base(), k = '2026-12-07'; expect(lossStop(s, { ...d(), tally: { w: 0, l: 1 } })).toBe(false); expect(lossStop(s, { ...d(), tally: { w: 3, l: 2 } })).toBe(true); expect(lossStop({ ...s, maxLoss: 3 }, { ...d(), tally: { w: 0, l: 2 } })).toBe(false)
+  expect(supervise(patch(s, k, { ...d(), tally: { w: 0, l: 2 } }), k, at(k, '10:00'), say)[0].id).toBe('losses')
 })

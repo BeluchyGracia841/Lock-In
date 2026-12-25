@@ -4,12 +4,19 @@ export const KINDS = [...WORK, 'sport', 'rest', 'lost'] as const
 export type Kind = typeof KINDS[number]
 export const URGES = ['revenge', 'risk', 'overtrade', 'strategy', 'project', 'phone', 'lazy'] as const
 export type Urge = typeof URGES[number]
-export type Part = 'morning' | 'session' | 'evening'
+/** 'session' is what comes before the session: the name stays because saved routines use it. */
+export const PARTS = ['morning', 'session', 'during', 'after', 'evening'] as const
+export type Part = typeof PARTS[number]
+export const FEELS = ['calm', 'proud', 'hype', 'stress', 'fear', 'anger', 'guilt', 'doubt', 'sad', 'alone', 'tired', 'bored'] as const
+export type Feel = typeof FEELS[number]
+/** Something the user confided. It stays out of the reports and of the shared week. */
+export interface Talk { id: string; at: number; mood: number; feels: Feel[]; text: string; reply?: string }
+export type Light = 'go' | 'slow' | 'stop'
 export interface Block { id: string; kind: Kind; start: number; end: number; note?: string }
 export interface Slip { at: number; urge: Urge; held: boolean }
 export interface Morning { at: number; sleep: number; energy: number; goal: string }
 export interface Evening { at: number; plan: 'yes' | 'no' | 'none'; goal: boolean; trades?: number; r?: number; win: string; lesson: string; target: number }
-export interface Day { am?: Morning; pm?: Evening; done: string[]; blocks: Block[]; slips: Slip[]; joker?: boolean }
+export interface Day { am?: Morning; pm?: Evening; done: string[]; blocks: Block[]; slips: Slip[]; joker?: boolean; talks?: Talk[]; light?: { at: number; v: Light }; tally?: { w: number; l: number } }
 export interface Routine { id: string; name: string; part: Part; days: number[]; since: string; until?: string }
 export interface Reminder { id: string; kind: 'am' | 'session' | 'pm' | 'week' | 'own'; label: string; time: string; days: number[]; on: boolean }
 export interface Week { good: string; bad: string; next: string; kept?: boolean }
@@ -17,7 +24,7 @@ export interface Timer { kind: Kind; start: number; minutes: number }
 export interface State {
   v: 1; ready: boolean; signed?: number; lang?: string; dark: boolean; name: string; start: string; months: number; why: string; pause: string; rules: string[]; hours: number; work: number[]; budget: number
   routines: Routine[]; reminders: Reminder[]; steps: Record<number, string>; ideas: { id: string; at: string; text: string }[]; costs: { id: string; at: string; name: string; amount: number }[]
-  rewards: { id: string; name: string; need: number; got?: string }[]; weeks: Record<string, Week>; notes: Record<string, string>; days: Record<string, Day>; timer?: Timer; saved?: string
+  rewards: { id: string; name: string; need: number; got?: string }[]; weeks: Record<string, Week>; notes: Record<string, string>; days: Record<string, Day>; timer?: Timer; saved?: string; letter?: string; maxLoss?: number
 }
 export const newId = () => crypto.randomUUID()
 export const EMPTY: Day = { done: [], blocks: [], slips: [] }
@@ -102,6 +109,21 @@ export function badges(s: State, today: string): Record<Badge, [number, number]>
   const there = x.work > 0 && x.done / x.work >= .5
   return { first: [x.done, 1], streak5: [b, 5], streak10: [b, 10], streak20: [b, 20], streak40: [b, 40], hours50: [x.hours, 50], hours200: [x.hours, 200], hours500: [x.hours, 500], held10: [x.held, 10], plan20: [plan, 20], weeks4: [Object.values(s.weeks).filter(w => w.next).length, 4], month: [months, 1], half: [there ? gone : 0, Math.ceil(n / 2)], end: [there ? gone : 0, n] }
 }
+export const maxLoss = (s: State) => s.maxLoss ?? 2
+export const lossStop = (s: State, d: Day) => (d.tally?.l ?? 0) >= maxLoss(s)
+export interface Checks { plan: boolean; risk: boolean; news: boolean; clean: boolean; calm: number }
+/** The light before a session. Red: no trade today. Orange: something is missing. Green: go. */
+export function lightOf(d: Day, c: Checks): Light {
+  if (!c.clean || c.calm <= 1 || (d.am && d.am.sleep < 5) || d.slips.some(x => !x.held && ['revenge', 'risk', 'overtrade'].includes(x.urge))) return 'stop'
+  return c.plan && c.risk && c.news && c.calm >= 3 && (!d.am || (d.am.sleep >= 6 && d.am.energy >= 3)) ? 'go' : 'slow'
+}
+export const talksIn = (s: State, a: string, b: string) => Object.keys(s.days).filter(k => k >= a && k <= b).sort().flatMap(k => (s.days[k].talks ?? []).map(x => ({ k, ...x })))
+export interface Heart { n: number; mood?: number; feels: [Feel, number][]; low?: { plan: number; n: number }; high?: { plan: number; n: number }; days: { k: string; mood: number }[] }
+/** Mood over a period, and how the plan was followed on low and on good days. */
+export function heart(s: State, a: string, b: string): Heart {
+  const all = talksIn(s, a, b), days = [...new Set(all.map(x => x.k))].map(k => ({ k, mood: mean(all.filter(x => x.k === k).map(x => x.mood))! })), side = (f: (m: number) => boolean) => { const l = days.filter(x => f(x.mood)).map(x => s.days[x.k].pm?.plan).filter(p => p && p !== 'none'); return l.length >= 3 ? { plan: l.filter(p => p === 'yes').length / l.length, n: l.length } : undefined }
+  return { n: all.length, mood: mean(all.map(x => x.mood)), feels: FEELS.map(f => [f, all.filter(x => x.feels.includes(f)).length] as [Feel, number]).filter(x => x[1]).sort((x, y) => y[1] - x[1]), low: side(m => m < 2.5), high: side(m => m >= 3.5), days }
+}
 export const validated = (s: State, today: string) => range(s.start, today).filter(k => status(s, k, today) === 'done').length
 export const overBudget = (s: State) => s.costs.length > 0 && s.costs.reduce((n, c) => n + c.amount, 0) > s.budget
 
@@ -120,7 +142,9 @@ export function sane(x: unknown): State | undefined {
   const s = x as State, arr = (v: unknown) => Array.isArray(v), obj = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v), str = (v: unknown) => typeof v === 'string', num = Number.isFinite
   if (!obj(s) || s.v !== 1 || !isKey(s.start) || !Number.isInteger(s.months) || s.months < 1 || s.months > 24 || !num(s.hours) || !num(s.budget) || ![s.name, s.why, s.pause].every(str)) return
   if (![s.rules, s.work, s.routines, s.reminders, s.ideas, s.costs, s.rewards].every(arr) || ![s.steps, s.weeks, s.notes, s.days].every(obj)) return
-  if (!s.rules.every(str) || !s.routines.every(r => str(r.id) && str(r.name) && arr(r.days) && isKey(r.since)) || !s.reminders.every(r => str(r.id) && str(r.label) && /^\d\d:\d\d$/.test(r.time) && arr(r.days)) || !s.costs.every(c => num(c.amount) && str(c.name)) || !s.rewards.every(r => str(r.name) && num(r.need)) || !s.ideas.every(i => str(i.text))) return
+  if (!s.rules.every(str) || !s.routines.every(r => str(r.id) && str(r.name) && arr(r.days) && isKey(r.since) && PARTS.includes(r.part)) || !s.reminders.every(r => str(r.id) && str(r.label) && /^\d\d:\d\d$/.test(r.time) && arr(r.days)) || !s.costs.every(c => num(c.amount) && str(c.name)) || !s.rewards.every(r => str(r.name) && num(r.need)) || !s.ideas.every(i => str(i.text))) return
+  if ((s.letter !== undefined && !str(s.letter)) || (s.maxLoss !== undefined && !(num(s.maxLoss) && s.maxLoss >= 1))) return
+  for (const d of Object.values(s.days)) if (obj(d) && ((d.talks && !(arr(d.talks) && d.talks.every(x => obj(x) && str(x.id) && num(x.at) && num(x.mood) && str(x.text) && arr(x.feels) && x.feels.every(f => FEELS.includes(f))))) || (d.light && !['go', 'slow', 'stop'].includes(d.light.v)) || (d.tally && !(num(d.tally.w) && num(d.tally.l))))) return
   for (const [k, d] of Object.entries(s.days)) if (!isKey(k) || !obj(d) || ![d.done, d.blocks, d.slips].every(arr) || !d.blocks.every(b => KINDS.includes(b.kind) && num(b.start) && num(b.end) && b.end > b.start) || !d.slips.every(u => URGES.includes(u.urge)) || (d.am && !(num(d.am.sleep) && str(d.am.goal))) || (d.pm && !(str(d.pm.win) && str(d.pm.lesson)))) return
   return { ...blank(), ...s }
 }
