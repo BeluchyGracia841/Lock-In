@@ -1,11 +1,12 @@
 import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Object3D, type Raycaster } from 'three'
+import type { Look } from '../lib/core'
 
 export interface Colors { accent: string; gain: string; loss: string; warn: string; ink: string; muted: string; piece: string; deep: string; blue: string }
 /** An object, the space it needs in units, and its movement over time in seconds. */
 export interface Scene { g: Group; w: number; h: number; tick: (t: number) => void; hit?: (r: Raycaster) => number | undefined; still?: number }
 export interface VaultData { months: { fill: number; tone: 'accent' | 'gain' | 'warn' }[]; slam?: boolean; shut?: boolean }
 export interface CityData { bars: { row: number; col: number; h: number; tone: 'gain' | 'warn' | 'loss' | 'blue' | 'piece' | 'accent' }[]; now: number }
-export interface Data { vault: VaultData; city: CityData; orb: { mood: number; breathe?: boolean }; dial: { start: number; end: number }; medal: { n: number; part: number }; compass: null; shield: null; pages: { bars: number[] }; gears: null }
+export interface Data { vault: VaultData; city: CityData; orb: { mood: number; breathe?: boolean }; dial: { start: number; end: number }; medal: { n: number; part: number }; compass: null; shield: null; pages: { bars: number[] }; gears: null; prize: { look: Look; part: number; win?: boolean } }
 export type Name = keyof Data
 
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor, PI } = Math
@@ -107,4 +108,27 @@ function gears(c: Colors): Scene {
   const g = new Group(), gear = (n: number, r: number) => { const s = new Shape(), k = TAU / n; for (let i = 0; i < n; i++) for (const [f, q] of [[0, r], [.2, r], [.3, r + .17], [.6, r + .17], [.7, r]] as const) { const a = (i + f - .45) * k; if (i || f) s.lineTo(cos(a) * q, sin(a) * q); else s.moveTo(cos(a) * q, sin(a) * q) } s.closePath(); s.holes.push(new Path().absarc(0, 0, r * .42, 0, TAU, true)); return cut(s, .26, .03) }, a = put(g, new Mesh(gear(16, .96), metal(c.muted, { metalness: .8, roughness: .25 })), -.52, -.22, 0), b = put(g, new Mesh(gear(10, .57), glow(c.accent, .25)), .97, .62, 0)
   return { g, w: 3.6, h: 2.9, tick: t => { const u = t * .4 + (1 - ease(t * .5)) * -3; a.rotation.z = u; b.rotation.z = -u * 1.6 + .2; g.scale.setScalar(ease(t * 1.4) || .001); g.rotation.set(-.3, .35 + sin(t * .4) * .2, 0) } }
 }
-export const SCENES: { [K in Name]: (c: Colors, d: Data[K]) => Scene } = { vault, city, orb, dial, medal, compass, shield, pages, gears }
+const pad = (w: number, h: number, r: number) => { const s = new Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s }
+/** What the user works for, on a stand whose ring closes with the progress. */
+function prize(c: Colors, d: Data['prize']): Scene {
+  const g = new Group(), o = put(g, new Group(), 0, .18, 0), box = (w: number, h: number, z: number, m: MeshStandardMaterial, x = 0, y = 0, k = 0) => put(o, new Mesh(new BoxGeometry(w, h, z), m), x, y, k), slab = (w: number, h: number, r: number, z: number, m: MeshStandardMaterial, x = 0, y = 0, k = 0) => put(o, new Mesh(cut(pad(w, h, r), z, .03), m), x, y, k), tube = (r: number, h: number, m: MeshStandardMaterial, x = 0, y = 0, k = 0) => put(o, new Mesh(new CylinderGeometry(r, r, h, 40), m), x, y, k), dark = metal(c.piece), steel = metal(c.muted, { metalness: .8, roughness: .25 }), hot = glow(c.accent, .3), gold = metal(c.warn, { metalness: .7, roughness: .3 })
+  if (d.look === 'console') {
+    slab(1.6, 1, .05, .12, dark); box(1.38, .78, .02, glow(c.gain, .5), 0, 0, .1); for (const [x, m] of [[-1.03, hot], [1.03, glow(c.blue, .3)]] as const) { slab(.36, 1, .17, .14, m, x); const st = tube(.1, .1, dark, x, x < 0 ? .22 : -.16, .15); st.rotation.x = PI / 2; for (const [i, j] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) put(o, new Mesh(new SphereGeometry(.034, 14, 10), dark), x + i * .075, (x < 0 ? -.18 : .22) + j * .075, .11) }
+    for (const [i, h] of [.25, .4, .32, .55].entries()) box(.16, h, .03, hot, -.4 + i * .27, -.3 + h / 2, .12)
+  } else if (d.look === 'screen') { slab(2.1, 1.22, .06, .1, dark, 0, .15); box(1.92, 1.04, .02, metal(c.deep), 0, .15, .09); for (const [i, h] of [.3, .5, .38, .7, .62, .85].entries()) box(.17, h, .03, i % 3 === 2 ? hot : glow(c.gain, .4), -.72 + i * .29, -.3 + h / 2, .11); box(.16, .4, .08, steel, 0, -.68, -.05); box(.8, .06, .45, steel, 0, -.88) }
+  else if (d.look === 'trip') {
+    const f = tube(.2, 1.5, steel); f.rotation.z = PI / 2; const n = put(o, new Mesh(new SphereGeometry(.2, 28, 18), steel), .75); n.scale.x = 1.7; const q = put(o, new Mesh(new ConeGeometry(.2, .55, 32), steel), -1.02); q.rotation.z = PI / 2
+    const wing = (k: number) => { const s = new Shape(); s.moveTo(.28 * k, 0); s.lineTo(-.3 * k, 1.15 * k); s.lineTo(-.52 * k, 1.15 * k); s.lineTo(-.26 * k, 0); s.closePath(); return cut(s, .05, .015) }; for (const a of [1, -1]) { const m = put(o, new Mesh(wing(1), hot), .1, 0, a * .12); m.rotation.x = a * PI / 2; const u = put(o, new Mesh(wing(.42), hot), -.98, .06, 0); u.rotation.x = a * PI / 2 } put(o, new Mesh(wing(.5), hot), -.95, .1, 0); o.rotation.z = .22
+  } else if (d.look === 'book') { for (const z of [.17, -.17]) slab(1.1, 1.5, .05, .05, hot, 0, 0, z); box(1, 1.42, .26, metal('#EDE6D6', { metalness: 0, roughness: .8 }), .03); box(.07, 1.54, .38, hot, -.56); box(.56, .09, .02, gold, .03, .34, .24); box(.36, .06, .02, gold, .03, .16, .24) }
+  else if (d.look === 'sport') { const bar = tube(.075, 2.3, steel); bar.rotation.z = PI / 2; for (const a of [1, -1]) for (const [x, r, m] of [[.6, .52, hot], [.79, .42, dark], [.95, .32, hot]] as const) { const p = tube(r, .15, m, a * x); p.rotation.z = PI / 2 } }
+  else if (d.look === 'coins') for (const [x, z, n] of [[-.42, .1, 9], [.36, -.2, 6], [.3, .5, 3]] as const) for (let i = 0; i < Math.ceil(n * max(.2, d.part)); i++) tube(.33, .115, gold, x + rnd(i + n) * .05, -.85 + i * .135, z + rnd(i * 3 + n) * .05)
+  else { box(1.25, 1, 1.25, dark, 0, -.32); box(1.38, .24, 1.38, metal(c.muted), 0, .26); for (const r of [0, PI / 2]) { const b = box(.24, 1.28, 1.41, hot, 0, -.24); b.rotation.y = r } for (const a of [1, -1]) { const b = put(o, new Mesh(new TorusGeometry(.2, .065, 14, 36), hot), a * .21, .55, 0); b.rotation.z = a * .5 } }
+  put(g, new Mesh(new CylinderGeometry(1.2, 1.3, .16, 64), metal(c.piece)), 0, -1.02, 0)
+  const flat = (a: number, z: number, m: MeshStandardMaterial) => { const r = put(g, new Mesh(cut(arc(1.42, 1.58, 0, a), z, .012), m), 0, -1.04, 0); r.rotation.x = -PI / 2 }; flat(TAU - .001, .05, metal(c.piece)); if (d.part > .01) flat(min(TAU - .002, TAU * d.part), .11, glow(d.part >= 1 ? c.gain : c.accent, .5))
+  const bits = d.win ? Array.from({ length: 40 }, (_, i) => put(g, new Mesh(new BoxGeometry(.07, .07, .07), glow(i % 3 ? c.accent : c.gain, .7)))) : []
+  return { g, w: 3.7, h: 3.7, tick: t => {
+    const k = back(t * 1.2); o.scale.setScalar(max(.001, k)); o.position.y = .18 + sin(t * 1.3) * .05; o.rotation.y = d.win ? (1 - ease(t * .45)) * -TAU * 2 + sin(t * .8) * .4 : (1 - ease(t * .6)) * -PI + sin(t * .55) * .55; g.position.y = .2; g.rotation.x = .3
+    bits.forEach((x, i) => { const u = t - .5, a = rnd(i) * TAU; x.visible = u > 0 && u < 2; if (!x.visible) return; const q = 1 - (1 - u / 2) ** 2, r = .5 + rnd(i + 50) * 1.5; x.position.set(cos(a) * r * q, .2 + (1 + rnd(i + 9)) * 1.3 * q - u * u * .6, sin(a) * r * q); x.rotation.set(u * 5, u * 4 + i, 0); x.scale.setScalar(1 - u / 2) })
+  } }
+}
+export const SCENES: { [K in Name]: (c: Colors, d: Data[K]) => Scene } = { vault, city, orb, dial, medal, compass, shield, pages, gears, prize }

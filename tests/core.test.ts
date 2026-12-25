@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { add, addMonths, at, badges, blank, clash, endOf, FEELS, lightOf, lossStop, jokerLeft, keyOf, level, monday, monthOf, monthPassed, period, points, sane, score, stats, status, stopTimer, streaks, total, patch, type Day, type Feel, type State, type Talk } from '../src/lib/core'
+import { duelAt, duelChoice, goalAt, waitLeft, type Goal, add, addMonths, at, badges, blank, clash, endOf, FEELS, lightOf, lossStop, jokerLeft, keyOf, level, monday, monthOf, monthPassed, period, points, sane, score, stats, status, stopTimer, streaks, total, patch, type Day, type Feel, type State, type Talk } from '../src/lib/core'
 import { analyse, supervise } from '../src/lib/coach'
 import { ics } from '../src/lib/ics'
 import { makeT, type Lang } from '../src/lib/i18n'
@@ -65,4 +65,22 @@ it('gives a light before trading and stops after too many losses', () => {
   expect(lightOf(d(), ok)).toBe('go'); expect(lightOf(d(5.5), ok)).toBe('slow'); expect(lightOf(d(4), ok)).toBe('stop'); expect(lightOf(d(), { ...ok, news: false })).toBe('slow'); expect(lightOf(d(), { ...ok, clean: false })).toBe('stop'); expect(lightOf(d(), { ...ok, calm: 1 })).toBe('stop'); expect(lightOf({ ...d(), slips: [{ at: 0, urge: 'revenge', held: false }] }, ok)).toBe('stop')
   const s = base(), k = '2026-12-07'; expect(lossStop(s, { ...d(), tally: { w: 0, l: 1 } })).toBe(false); expect(lossStop(s, { ...d(), tally: { w: 3, l: 2 } })).toBe(true); expect(lossStop({ ...s, maxLoss: 3 }, { ...d(), tally: { w: 0, l: 2 } })).toBe(false)
   expect(supervise(patch(s, k, { ...d(), tally: { w: 0, l: 2 } }), k, at(k, '10:00'), say)[0].id).toBe('losses')
+})
+const goal = (o: Partial<Goal> = {}): Goal => ({ id: 'g', kind: 'buy', name: 'Switch', look: 'console', at: '2027-01-04', goal: 400, puts: [], steps: [], ...o })
+it('follows a goal: pace, second key, date passed', () => {
+  const s = { ...base(), start: '2027-01-04' }, put = (at: string, n: number) => ({ id: at + n, at, n })
+  const x = goalAt(s, goal({ by: '2027-02-14', puts: [put('2027-01-04', 100), put('2027-01-11', 60)] }), '2027-01-18'); expect(x.have).toBe(160); expect(x.perWeek).toBe(60); expect(x.eta).toBe('2027-03-15'); expect(x.ready).toBe(false)
+  expect(goalAt(s, goal({ by: '2027-01-10' }), '2027-01-11').late).toBe(true); expect(goalAt(s, goal({ puts: [put('2027-01-05', 50), put('2027-01-06', -80)] }), '2027-01-11').have).toBe(0)
+  const full = goal({ need: 5, puts: [put('2027-01-05', 400)] }); expect(goalAt(s, full, '2027-01-08')).toMatchObject({ full: true, days: 5, ready: false }); const ok = { ...s, days: Object.fromEntries([4, 5, 6, 7, 8].map(n => [`2027-01-0${n}`, day(`2027-01-0${n}`)])) }; expect(goalAt(ok, full, '2027-01-08').ready).toBe(true)
+  expect(goalAt(s, goal({ kind: 'steps', goal: 0 }), '2027-01-08')).toMatchObject({ full: false, part: 0 }); expect(waitLeft({ id: 'w', at: '2027-01-04', name: 'x', price: 1 }, '2027-01-10')).toBe(1)
+})
+it('counts the challenge of the week by itself', () => {
+  const s = { ...base(), start: '2027-01-04', days: Object.fromEntries([4, 5, 6, 7].map(n => [`2027-01-0${n}`, day(`2027-01-0${n}`)])) }, m = '2027-01-04', at1 = (id: 'valid' | 'plan' | 'sober' | 'sleep' | 'hours' | 'morning', z: State = s) => duelAt({ ...z, duels: { [m]: id } }, m, '2027-01-08')!
+  expect(at1('valid').won).toBe(true); expect(at1('plan').won).toBe(true); expect(at1('sleep').x).toBe(4); expect(at1('hours')).toMatchObject({ x: 16, y: 18, won: false }); expect(duelAt(s, m, '2027-01-08')).toBeUndefined()
+  const bad = { ...s, days: { ...s.days, '2027-01-08': { ...day('2027-01-08', { plan: 'no' }), slips: [{ at: 1, urge: 'risk' as const, held: false }] } } }; expect(at1('plan', bad)).toMatchObject({ lost: true, won: false }); expect(at1('sober', bad).lost).toBe(true)
+  expect(new Set([...duelChoice(s, m), ...duelChoice(s, add(m, 7))]).size).toBe(6); expect(points({ ...s, duels: { [m]: 'valid' } }, '2027-01-08') - points(s, '2027-01-08')).toBe(100)
+})
+it('opens a save made before goals existed, and refuses broken ones', () => {
+  const { goals: _g, wants: _w, duels: _d, ...old } = base(); expect(sane(old)).toMatchObject({ goals: [], wants: [], duels: {} }); expect(sane({ ...base(), goals: [goal()] })?.goals.length).toBe(1)
+  for (const x of [{ goals: [{ ...goal(), look: 'x' }] }, { goals: [{ ...goal(), goal: null }] }, { wants: [{ name: 1 }] }, { duels: { '2027-01-04': 'x' } }]) expect(sane({ ...base(), ...x })).toBeUndefined()
 })

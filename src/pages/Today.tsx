@@ -10,6 +10,7 @@ import { DayLine } from '../ui/DayLine'
 import { RoutineCard } from '../ui/Routines'
 import { SessionCard } from '../ui/Session'
 import { TimerCard } from '../ui/Timer'
+import { GoalLine } from '../ui/GoalLine'
 import { canMoment } from '../ui/Moment'
 import { Scene } from '../ui/Scene'
 import { vaultOf } from '../ui/Wall'
@@ -46,6 +47,7 @@ export default function Today() {
     <Scene name="vault" data={vaultOf(s, today)} />
     <div className="ticks" aria-hidden>{range(s.start, add(s.start, n - 1)).map(x => <i key={x} className={`${status(s, x, today)}${x === today ? ' now' : ''}`} />)}</div></section>
     {tips.length > 0 && <button type="button" className={`say ${tips[0].tone}`} onClick={() => nav('/coach')}><MessageCircle size={20} aria-hidden /><span>{tips[0].text}</span><em>{t('Voir le coach', 'See the coach', 'Ver al coach', 'Wè coach la')}</em></button>}
+    {!back && <GoalLine />}
     {(late || back) && <div className="row"><Btn kind={back ? 'ghost' : 'primary'} onClick={() => setBack(!back)}>{back ? t('Revenir à aujourd’hui', 'Back to today', 'Volver a hoy', 'Tounen nan jodi a') : t('Fermer la journée d’hier', 'Close yesterday', 'Cerrar el día de ayer', 'Fèmen jounen yè a')}</Btn></div>}
     {idx > n + 1 ? <div className="row"><Btn kind="primary" onClick={() => nav('/report')}>{t('Lire mon rapport complet', 'Read my full report', 'Leer mi informe completo', 'Li rapò konplè mwen')}</Btn></div> : <div className="cols" key={k}><div className="stack">
       {d.joker ? <Card title={t('Joker posé', 'Joker used', 'Comodín usado', 'Joker itilize')}><p>{t('Cette journée ne compte ni pour, ni contre toi.', 'This day counts neither for nor against you.', 'Este día no cuenta ni a favor ni en contra.', 'Jounen sa a pa konte ni pou ou ni kont ou.')}</p></Card> : <MorningCard k={k} />}
